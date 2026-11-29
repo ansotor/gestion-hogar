@@ -40,7 +40,7 @@ Cuatro capas orquestadas con **Docker Compose** (`docker-compose.yml`):
 | Datos | `gh_postgres` | `postgres:16-alpine` | `127.0.0.1:5432` |
 | API REST | `gh_api` | `postgrest/postgrest:v16.6` | `127.0.0.1:3000` |
 | Automatización | `gh_n8n` | `n8nio/n8n:2.49.8` | `127.0.0.1:5678` |
-| Interfaz (Fase 2) | PWA React + Vite + Tailwind | — | — |
+| Interfaz (PWA React + Vite + Tailwind) | `gh_web` | `nginx:1.27-alpine` (compilada con Docker) | `127.0.0.1:8080` |
 
 - **PostgreSQL** guarda sus datos en un volumen de Docker (`pg_data`), no en una
   carpeta de Windows: sobre NTFS da problemas de permisos y rendimiento. Las copias
@@ -196,6 +196,9 @@ gestion-hogar/
 | Recurrentes | Tabla `gastos_recurrentes` aparte | Separa la regla de los cargos reales |
 | Datos de PostgreSQL | Volumen de Docker, no carpeta NTFS | Evita errores de permisos en Windows |
 | Backups | Crear **y probar** la restauración | Una copia sin probar no es una copia |
+| Avisos de caducidad | Correo diario a las 08:00 desde n8n vía SMTP de Gmail (contraseña de aplicación) | Elegido por Aitor; sin proyecto de Google Cloud ni OAuth |
+| Servir la PWA | Contenedor nginx (`gh_web`, `127.0.0.1:8080`) compilado con Docker; `tailscale serve /` | No hace falta Node en Windows; misma dirección que la API, sin CORS |
+| Navegación de la app | Rutas por `#` y registro de módulos en `src/core/modulos.js` | Sin dependencias; un módulo nuevo es una carpeta y una línea |
 
 ### Pendientes
 
@@ -203,14 +206,12 @@ gestion-hogar/
   (`archivos/`), con Google Drive como copia de seguridad. Opción B: solo Google
   Drive, como en el dossier original. El esquema admite ambas (`ruta_local` y
   `drive_file_id`), así que se decide en la Fase 3 sin migraciones.
-- **Canal de avisos** de caducidad (Telegram, correo, notificación push de la PWA…).
-  Se decide en la Fase 2.
 
 ---
 
 ## 6. Hoja de ruta
 
-### Fase 1 · Infraestructura base y verificación ← *actual*
+### Fase 1 · Infraestructura base y verificación ✅
 
 - [ ] Limpiar los contenedores antiguos de n8n (`aitorhotmail`, `distracted_euler`,
       `gracious_shockley`, `zen_greider`).
@@ -222,15 +223,15 @@ gestion-hogar/
 - [ ] HTTPS con `tailscale serve` y acceso desde el móvil.
 - [ ] Primera copia manual y prueba de restauración.
 
-### Fase 2 · Primer módulo: Documentos y renovaciones
+### Fase 2 · Primer módulo: Documentos y renovaciones ← *actual* (ver [guía](GUIA_FASE2.md))
 
-- [ ] Proyecto frontend (React + Vite + Tailwind, PWA) en `frontend/`.
-- [ ] Núcleo `src/core/`: pantalla de login, cliente HTTP con token, navegación modular.
-- [ ] Módulo `documentos`: alta, edición, días restantes y estados de alerta
+- [x] Proyecto frontend (React + Vite + Tailwind, PWA) en `frontend/`.
+- [x] Núcleo `src/core/`: pantalla de login, cliente HTTP con token, navegación modular.
+- [x] Módulo `documentos`: alta, edición, días restantes y estados de alerta
       (a partir de `documentos_estado`).
-- [ ] Gestión de categorías desde la app.
-- [ ] Publicar la PWA en `https://<pc>.ts.net/` con `tailscale serve`.
-- [ ] Flujo diario en n8n (08:00) que avisa de documentos `por_renovar` o `caducado`.
+- [ ] Gestión de categorías desde la app (pendiente; de momento se usan las del arranque).
+- [x] Publicar la PWA en `https://<pc>.ts.net/` con `tailscale serve`.
+- [x] Flujo diario en n8n (08:00) que avisa de documentos `por_renovar` o `caducado`.
 
 ### Fase 3 · Archivos y copias de seguridad
 

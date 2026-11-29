@@ -1,4 +1,4 @@
-# gestion-hogar · infraestructura base (Fase 1)
+# gestion-hogar · infraestructura (Fase 1) + aplicación web (Fase 2)
 #
 # Todos los puertos se publican SOLO en 127.0.0.1: nada queda abierto a la
 # red local. El acceso desde el móvil se hace por HTTPS con "tailscale serve"
@@ -79,6 +79,18 @@ services:
       - n8n_data:/home/node/.n8n
     ports:
       - "127.0.0.1:5678:5678"
+    networks: [gh_net]
+
+  web:
+    # PWA (React) servida por nginx. Se compila la primera vez con
+    # "docker compose up -d --build web". Reenvía /api/ a PostgREST.
+    build: ./frontend
+    image: gestion-hogar-web
+    container_name: gh_web
+    restart: unless-stopped
+    depends_on: [api]
+    ports:
+      - "127.0.0.1:8080:8080"
     networks: [gh_net]
 
 volumes:

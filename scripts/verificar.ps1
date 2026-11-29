@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-# gestion-hogar · comprobación de la Fase 1
+# gestion-hogar · comprobación de las Fases 1 y 2
 #
 # Uso (desde la carpeta del proyecto, en PowerShell):
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verificar.ps1
@@ -8,10 +8,12 @@
 #
 # Comprueba que PostgreSQL está sano, que la API rechaza peticiones sin
 # sesión, que el login funciona, que /documentos devuelve [] y que n8n responde.
+# Desde la Fase 2, también que la app web y su paso a la API funcionan.
 # ============================================================================
 param(
   [string]$Api = "http://localhost:3000",
   [string]$N8n = "http://localhost:5678",
+  [string]$Web = "http://localhost:8080",
   [string]$Usuario,
   [switch]$PedirClave
 )
@@ -93,9 +95,17 @@ Write-Host "`n5. n8n"
 $codigo = CodigoHttp "$N8n/healthz" @{}
 if ($codigo -eq 200) { Ok "n8n responde en $N8n" } else { Fallo "n8n no responde en $N8n (código $codigo)" }
 
+Write-Host "`n6. App web (Fase 2)"
+$codigo = CodigoHttp "$Web/" @{}
+if ($codigo -eq 200) { Ok "La app responde en $Web" } else { Fallo "La app no responde en $Web (código $codigo). ¿Hiciste 'docker compose up -d --build web'?" }
+$codigo = CodigoHttp "$Web/manifest.webmanifest" @{}
+if ($codigo -eq 200) { Ok "Manifiesto de la PWA disponible" } else { Fallo "Falta el manifiesto de la PWA (código $codigo)" }
+$codigo = CodigoHttp "$Web/api/documentos" @{}
+if ($codigo -eq 401) { Ok "La app llega a la API (401 sin sesión, como debe)" } else { Fallo "La app no llega a la API por /api/ (código $codigo)" }
+
 Write-Host ""
 if ($fallos -eq 0) {
-  Write-Host "Todo correcto. La Fase 1 está lista." -ForegroundColor Green
+  Write-Host "Todo correcto." -ForegroundColor Green
 } else {
   Write-Host "$fallos comprobación(es) fallida(s). Revisa 'docker compose logs'." -ForegroundColor Yellow
   exit 1
