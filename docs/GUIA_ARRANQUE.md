@@ -38,6 +38,8 @@ Tenías contenedores de pruebas (`aitorhotmail`, `distracted_euler`,
 docker ps -a --format "table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}"
 ```
 
+Si no aparece ninguno de ellos, sáltate este paso.
+
 **¿Tienen flujos que quieras conservar?** Si alguno tiene workflows útiles,
 expórtalos primero (cambia `NOMBRE` por el nombre del contenedor):
 
@@ -73,6 +75,9 @@ cd C:\Proyectos
 git clone https://github.com/ansotor/gestion-hogar.git
 cd gestion-hogar
 ```
+
+> Mientras la Fase 1 esté en revisión (PR #1 sin fusionar), cambia a su rama:
+> `git checkout claude/project-thread-t4cvn9`
 
 > Si ya tenías una carpeta `C:\Proyectos\vida-app` de pruebas, puedes dejarla
 > donde está; este proyecto no la usa.
@@ -140,7 +145,8 @@ Debe aparecer: `gestion-hogar: credenciales y usuario 'aitor' creados.`
 powershell -ExecutionPolicy Bypass -File .\scripts\verificar.ps1
 ```
 
-Te pedirá tu contraseña (`APP_CLAVE`) y comprobará todo. Al final debe decir
+Lee tu usuario y contraseña (`APP_USUARIO`, `APP_CLAVE`) del `.env` y comprueba
+todo. Si prefieres escribir la contraseña, añade `-PedirClave`. Al final debe decir
 **"Todo correcto. La Fase 1 está lista."**
 
 ### Opción manual
@@ -190,7 +196,10 @@ publica por HTTPS **solo dentro de tu red privada**, con certificado válido, qu
 lo que necesita la PWA para instalarse y usar la cámara.
 
 1. En la consola de Tailscale (<https://login.tailscale.com/admin/dns>) activa
-   **MagicDNS** y, más abajo, **HTTPS Certificates**.
+   **MagicDNS** y, más abajo, **HTTPS Certificates**. Hazlo **antes** del paso 3:
+   si no, `tailscale serve` no da error, sino que muestra un enlace
+   `https://login.tailscale.com/f/serve?...` y se queda esperando. Si te pasa, abre
+   ese enlace, aprueba Serve y HTTPS, y el comando continuará solo.
 2. Averigua el nombre completo de tu PC:
 
    ```powershell

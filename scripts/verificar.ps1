@@ -4,13 +4,16 @@
 # Uso (desde la carpeta del proyecto, en PowerShell):
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verificar.ps1
 #
+# Lee APP_USUARIO y APP_CLAVE del .env. Con -PedirClave pregunta la contraseña.
+#
 # Comprueba que PostgreSQL está sano, que la API rechaza peticiones sin
 # sesión, que el login funciona, que /documentos devuelve [] y que n8n responde.
 # ============================================================================
 param(
   [string]$Api = "http://localhost:3000",
   [string]$N8n = "http://localhost:5678",
-  [string]$Usuario
+  [string]$Usuario,
+  [switch]$PedirClave
 )
 
 $ErrorActionPreference = "Continue"
@@ -29,9 +32,16 @@ function CodigoHttp($url, $cabeceras) {
   }
 }
 
+function ValorEnv($nombre) {
+  $linea = Get-Content .env -Encoding UTF8 -ErrorAction SilentlyContinue |
+           Where-Object { $_ -match "^$nombre=" } | Select-Object -First 1
+  if ($linea) { return ($linea -replace "^$nombre=", '').Trim() }
+  return $null
+}
+
 if (-not $Usuario) {
-  $linea = Get-Content .env -ErrorAction SilentlyContinue | Where-Object { $_ -match '^APP_USUARIO=' }
-  if ($linea) { $Usuario = ($linea -replace '^APP_USUARIO=', '').Trim() } else { $Usuario = Read-Host "Usuario" }
+  $Usuario = ValorEnv 'APP_USUARIO'
+  if (-not $Usuario) { $Usuario = Read-Host "Usuario" }
 }
 
 Write-Host "`n1. Contenedores"
@@ -47,10 +57,14 @@ $codigo = CodigoHttp "$Api/documentos" @{}
 if ($codigo -eq 401) { Ok "GET /documentos sin token -> 401" } else { Fallo "GET /documentos sin token devolvió $codigo (se esperaba 401)" }
 
 Write-Host "`n3. Login"
-$seguro = Read-Host "Contraseña de '$Usuario'" -AsSecureString
-$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
-$clave = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
-[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+$clave = $null
+if (-not $PedirClave) { $clave = ValorEnv 'APP_CLAVE' }
+if (-not $clave) {
+  $seguro = Read-Host "Contraseña de '$Usuario'" -AsSecureString
+  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
+  $clave = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
 
 $cuerpo = [Text.Encoding]::UTF8.GetBytes((@{ usuario = $Usuario; clave = $clave } | ConvertTo-Json))
 $token = $null
