@@ -198,6 +198,8 @@ gestion-hogar/
 | Backups | Crear **y probar** la restauración | Una copia sin probar no es una copia |
 | Avisos de caducidad | Correo diario a las 08:00 desde n8n vía SMTP de Gmail (contraseña de aplicación) | Elegido por Aitor; sin proyecto de Google Cloud ni OAuth |
 | Servir la PWA | Contenedor nginx (`gh_web`, `127.0.0.1:8080`) compilado con Docker; `tailscale serve /` | No hace falta Node en Windows; misma dirección que la API, sin CORS |
+| Cambios de esquema | Carpeta `migraciones/` numerada, registro en `auth.migraciones`, `scripts/migrar.ps1` | `init-db` solo corre con la base vacía |
+| Preferencias de avisos | `api.ajustes_avisos` (canales) + `documentos.avisar`; WhatsApp aplazado | Elegido por Aitor: solo correo por ahora |
 | Navegación de la app | Rutas por `#` y registro de módulos en `src/core/modulos.js` | Sin dependencias; un módulo nuevo es una carpeta y una línea |
 
 ### Pendientes

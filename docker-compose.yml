@@ -28,6 +28,7 @@ services:
       # de PostgreSQL sobre NTFS da problemas de permisos y rendimiento.
       - pg_data:/var/lib/postgresql/data
       - ./init-db:/docker-entrypoint-initdb.d:ro
+      - ./migraciones:/migraciones:ro
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
