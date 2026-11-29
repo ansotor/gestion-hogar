@@ -4,9 +4,10 @@
 !.env.example
 
 # Datos persistentes y copias (nunca al repositorio)
-data/
-backups/
-archivos/
+/data/
+/backups/
+/archivos/
+/datos/
 
 # Frontend (Fase 2)
 node_modules/

@@ -6,6 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 // En desarrollo (npm run dev) las llamadas a /api se reenvían a PostgREST.
 // En producción las reenvía nginx (ver nginx.conf) o Tailscale.
 const API_LOCAL = process.env.API_LOCAL || 'http://localhost:3000'
+const ARCHIVOS_LOCAL = process.env.ARCHIVOS_LOCAL || 'http://localhost:8090'
 
 export default defineConfig({
   plugins: [
@@ -34,7 +35,7 @@ export default defineConfig({
       workbox: {
         // Los datos nunca se guardan en caché: siempre se piden a la API.
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api/, /^\/archivos/],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
       },
     }),
@@ -43,6 +44,7 @@ export default defineConfig({
     host: true,
     proxy: {
       '/api': { target: API_LOCAL, changeOrigin: true, rewrite: (p) => p.replace(/^\/api/, '') },
+      '/archivos': { target: ARCHIVOS_LOCAL, changeOrigin: true },
     },
   },
 })
