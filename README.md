@@ -11,6 +11,7 @@ la red privada de Tailscale.
 | PostgreSQL 16 | Datos | `127.0.0.1:5432` |
 | PostgREST | API REST con login | <http://localhost:3000> |
 | n8n | Automatizaciones y avisos | <http://localhost:5678> |
+| App web (PWA) | Interfaz para el móvil y el PC | <http://localhost:8080> |
 
 ## Empezar
 
@@ -23,7 +24,10 @@ la red privada de Tailscale.
 - [Dossier del proyecto](docs/DOSSIER.md): objetivos, arquitectura, modelo de datos,
   decisiones y hoja de ruta.
 - [Guía de arranque](docs/GUIA_ARRANQUE.md): instalación paso a paso en Windows 11 + WSL2.
+- [Guía de la Fase 2](docs/GUIA_FASE2.md): app en el móvil y avisos de caducidad por correo.
+- [Frontend](frontend/README.md): cómo está organizada la app y cómo añadir un módulo.
 
 ## Estado
 
-Fase 1 (infraestructura base). La PWA llega en la Fase 2.
+Fase 2: app web con el módulo de documentos y avisos diarios por correo.
+Siguiente: Fase 3 (archivos adjuntos y copias automáticas).
