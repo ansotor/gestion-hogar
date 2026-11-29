@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ir } from '../../core/router.js'
 import { hoyIso, sumarAnios, textoDias } from '../../core/fechas.js'
-import { Aviso, Boton, Campo, Cargando, Dialogo, Entrada, Selector, Texto } from '../../core/ui.jsx'
+import { Aviso, Boton, Campo, Cargando, Dialogo, Entrada, Interruptor, Selector, Texto } from '../../core/ui.jsx'
 import { IconoAtras, IconoPapelera } from '../../core/iconos.jsx'
 import {
   actualizarDocumento, borrarDocumento, crearDocumento, listarCategorias, obtenerDocumento,
@@ -9,7 +9,7 @@ import {
 
 const VACIO = {
   titulo: '', categoria_id: '', titular: '', numero_referencia: '',
-  fecha_emision: '', fecha_caducidad: '', dias_preaviso: 30, notas: '',
+  fecha_emision: '', fecha_caducidad: '', dias_preaviso: 30, notas: '', avisar: true,
 }
 const PREAVISOS = [7, 15, 30, 60, 90]
 const VALIDEZ = [1, 5, 10]
@@ -39,7 +39,7 @@ export default function FormularioDocumento({ id }) {
         setCategorias(cats)
         if (editando) {
           if (!doc) { setError('Este documento ya no existe.'); return }
-          setForm(Object.fromEntries(Object.keys(VACIO).map((k) => [k, doc[k] ?? ''])))
+          setForm(Object.fromEntries(Object.keys(VACIO).map((k) => [k, doc[k] ?? VACIO[k]])))
         } else {
           // Por defecto, la categoría "Otro" si existe.
           const otro = cats.find((c) => c.nombre === 'Otro')
@@ -82,6 +82,7 @@ export default function FormularioDocumento({ id }) {
       fecha_caducidad: nulo(form.fecha_caducidad),
       dias_preaviso: Number(form.dias_preaviso),
       notas: nulo(form.notas),
+      avisar: form.avisar,
     }
     try {
       if (editando) await actualizarDocumento(id, datos)
@@ -170,7 +171,12 @@ export default function FormularioDocumento({ id }) {
             <span className="text-stone-500">de la emisión</span>
           </div>
 
-          <Campo etiqueta="Avisar con antelación" error={errores.dias_preaviso}
+          <Interruptor etiqueta="Avisarme de este documento" activo={form.avisar}
+            descripcion={form.avisar ? 'Entrará en el aviso diario cuando esté por renovar o caducado.'
+              : 'No aparecerá en los avisos. En la app seguirás viendo su estado.'}
+            onCambiar={(v) => setForm((f) => ({ ...f, avisar: v }))} />
+
+          {form.avisar && <Campo etiqueta="Avisar con antelación" error={errores.dias_preaviso}
             ayuda={avisoDesde === null ? 'Días antes de la caducidad en que empieza el aviso.'
               : avisoDesde <= 0 ? 'Ya está en periodo de aviso.'
               : `El aviso empezará dentro de ${avisoDesde} ${avisoDesde === 1 ? 'día' : 'días'}.`}>
@@ -185,7 +191,7 @@ export default function FormularioDocumento({ id }) {
                   value={form.dias_preaviso} onChange={cambiar('dias_preaviso')} aria-label="Días de preaviso" />
               </div>
             </div>
-          </Campo>
+          </Campo>}
 
           <Campo etiqueta="Notas">
             <Texto value={form.notas} onChange={cambiar('notas')} placeholder="Dónde está el original, cómo se renueva…" />

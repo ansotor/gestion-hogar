@@ -17,9 +17,12 @@ Todos los comandos se ejecutan en **PowerShell**, dentro de `C:\Proyectos\gestio
 ```powershell
 cd C:\Proyectos\gestion-hogar
 git pull
+powershell -ExecutionPolicy Bypass -File .\scripts\migrar.ps1
 ```
 
-No hace falta tocar el `.env` ni la base de datos: la Fase 2 no cambia el esquema.
+`migrar.ps1` hace una copia de seguridad en `backups\` y aplica los cambios pendientes
+de la base de datos (carpeta `migraciones/`). Se puede ejecutar siempre tras un
+`git pull`: si no hay nada nuevo, no hace nada. No toca el `.env`.
 
 ## 2. Compilar y arrancar la app
 
@@ -77,6 +80,13 @@ Un documento entra en "por renovar" cuando faltan menos días que su **aviso con
 antelación** (30 por defecto, se cambia en cada documento). Los caducados se repiten
 cada día hasta que actualices la fecha de caducidad o borres el documento.
 
+Desde la app decides qué recibes:
+
+- **Ajustes → Avisos de caducidad**: activa o desactiva el correo. WhatsApp aparece
+  como "pronto". Con todo desactivado no se envía nada.
+- En cada documento, **Avisarme de este documento**: desmárcalo para que no aparezca
+  en los avisos (en la lista se ve con una campana tachada).
+
 ### 5.1 Crear una contraseña de aplicación de Gmail
 
 n8n envía el correo a través de tu Gmail con una contraseña especial que solo sirve
@@ -89,10 +99,25 @@ para esto (no es tu contraseña normal y la puedes revocar cuando quieras).
 3. Copia la contraseña de 16 letras que aparece (sin los espacios). Solo se muestra
    una vez.
 
-### 5.2 Crear la credencial en n8n
+### 5.2 Crear las credenciales en n8n
 
-1. Entra en n8n: `https://aitor-server.tail79d4ee.ts.net:8443`.
-2. **Credentials → Add credential → SMTP** y rellena:
+1. Entra en n8n: `https://aitor-server.tail79d4ee.ts.net:8443`. Si es la primera vez,
+   te pedirá crear la **cuenta de propietario** (correo, nombre y contraseña; es una
+   cuenta local de tu PC, no de n8n.cloud).
+2. Si aún no la tienes (paso 6 de la guía de arranque), crea la credencial de la base
+   de datos: **Credentials → Add credential → Postgres**, de nombre **`gestion-hogar`**:
+
+   | Campo | Valor |
+   |---|---|
+   | Host | `db` |
+   | Database | `gestion_hogar` |
+   | User | `automatizacion` |
+   | Password | el valor de `N8N_DB_PASSWORD` de tu `.env` |
+   | Port | `5432` |
+   | SSL | `Disable` |
+
+   Al guardar debe decir *Connection tested successfully*.
+3. **Credentials → Add credential → SMTP** y rellena:
 
    | Campo | Valor |
    |---|---|
@@ -102,7 +127,7 @@ para esto (no es tu contraseña normal y la puedes revocar cuando quieras).
    | Port | `465` |
    | SSL/TLS | activado |
 
-3. Ponle de nombre **`Gmail (SMTP)`** y guárdala.
+4. Ponle de nombre **`Gmail (SMTP)`** y guárdala.
 
 ### 5.3 Importar y configurar el flujo
 
@@ -116,8 +141,8 @@ para esto (no es tu contraseña normal y la puedes revocar cuando quieras).
    | `correo_remitente` | `Gestión Hogar <tu Gmail>` (debe ser el mismo Gmail de la credencial) |
    | `app_url` | `https://aitor-server.tail79d4ee.ts.net` |
 
-3. Abre el nodo **Documentos que requieren atención** y, en *Credential*, elige tu
-   credencial de Postgres (la que creaste en la Fase 1 con el usuario `automatizacion`).
+3. Abre los nodos **Ajustes de avisos** y **Documentos que requieren atención** y, en
+   *Credential*, elige la credencial de Postgres `gestion-hogar`.
 4. Abre el nodo **Enviar correo** y elige la credencial **Gmail (SMTP)**.
 5. Pulsa **Save**.
 

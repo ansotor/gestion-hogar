@@ -79,3 +79,23 @@ export function Dialogo({ abierto, titulo, children, acciones, onCerrar }) {
     </div>
   )
 }
+
+export function Interruptor({ activo, onCambiar, deshabilitado, etiqueta, descripcion, extra }) {
+  const id = useId()
+  return (
+    <div className={`flex items-center gap-4 py-3 ${deshabilitado ? 'opacity-60' : ''}`}>
+      <div className="min-w-0 flex-1">
+        <label htmlFor={id} className="flex items-center gap-2 font-medium">{etiqueta}{extra}</label>
+        {descripcion && <p className="text-sm text-stone-500 dark:text-stone-400">{descripcion}</p>}
+      </div>
+      <button
+        id={id} type="button" role="switch" aria-checked={activo} disabled={deshabilitado}
+        onClick={() => onCambiar(!activo)}
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:cursor-not-allowed ${
+          activo ? 'bg-marca-700' : 'bg-stone-300 dark:bg-stone-700'}`}
+      >
+        <span className={`inline-block size-5 rounded-full bg-white shadow transition-transform ${activo ? 'translate-x-6' : 'translate-x-1'}`} />
+      </button>
+    </div>
+  )
+}

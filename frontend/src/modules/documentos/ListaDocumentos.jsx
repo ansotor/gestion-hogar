@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { enlace } from '../../core/router.js'
 import { formatearFecha, textoDias } from '../../core/fechas.js'
 import { Aviso, Boton, Cargando, Entrada, Selector } from '../../core/ui.jsx'
-import { IconoBuscar, IconoMas, IconoRecargar } from '../../core/iconos.jsx'
+import { IconoBuscar, IconoCampanaOff, IconoMas, IconoRecargar } from '../../core/iconos.jsx'
 import { listarDocumentos } from './datos.js'
 import { ESTADOS, estadoVisual } from './estados.js'
 
@@ -142,7 +142,10 @@ function Tarjeta({ doc }) {
         className="flex items-stretch gap-3 rounded-xl border border-stone-200 bg-white p-3 pl-2 shadow-sm transition-colors hover:bg-stone-50 dark:border-stone-800 dark:bg-stone-900 dark:hover:bg-stone-800/60">
         <span className={`w-1 shrink-0 rounded-full ${e.punto}`} aria-hidden="true" />
         <div className="min-w-0 flex-1 self-center">
-          <p className="truncate font-medium">{doc.titulo}</p>
+          <p className="flex items-center gap-1.5 font-medium">
+            <span className="truncate">{doc.titulo}</span>
+            {!doc.avisar && <span title="Sin avisos" className="shrink-0 text-stone-400"><IconoCampanaOff className="size-4" /><span className="sr-only">(sin avisos)</span></span>}
+          </p>
           <p className="truncate text-sm text-stone-500 dark:text-stone-400">{detalle}</p>
         </div>
         <div className="shrink-0 text-right">

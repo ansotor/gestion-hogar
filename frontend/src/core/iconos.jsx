@@ -30,3 +30,9 @@ export const IconoReloj = (p) => (<Icono {...p}><circle cx="12" cy="12" r="9" />
 export const IconoRecargar = (p) => (
   <Icono {...p}><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></Icono>
 )
+export const IconoAjustes = (p) => (
+  <Icono {...p}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></Icono>
+)
+export const IconoCampanaOff = (p) => (
+  <Icono {...p}><path d="M9 18a3 3 0 0 0 6 0M6 8a6 6 0 0 1 10.3-4.2M18 9.5V13l2 3H8M4 4l16 16M6 8v5l-2 3h2" /></Icono>
+)

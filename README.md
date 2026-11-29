@@ -16,7 +16,9 @@ la red privada de Tailscale.
 ## Empezar
 
 1. Sigue la [guía de arranque](docs/GUIA_ARRANQUE.md).
-2. Comprueba que todo funciona:
+2. Tras cada `git pull`, aplica los cambios de la base de datos:
+   `powershell -ExecutionPolicy Bypass -File .\scripts\migrar.ps1`
+3. Comprueba que todo funciona:
    `powershell -ExecutionPolicy Bypass -File .\scripts\verificar.ps1`
 
 ## Documentación
