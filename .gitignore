@@ -1,0 +1,23 @@
+# Secretos
+.env
+.env.*
+!.env.example
+
+# Datos persistentes y copias (nunca al repositorio)
+data/
+backups/
+archivos/
+
+# Frontend (Fase 2)
+node_modules/
+dist/
+frontend/dev-dist/
+
+# Sistema y editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
