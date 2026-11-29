@@ -170,6 +170,10 @@ El segundo comando no muestra nada porque aún no hay documentos (la API devuelv
 
 ## 6. Configurar n8n
 
+> Si ya hiciste el paso 7 (`N8N_SECURE_COOKIE=true`), entra por
+> `https://<tu-pc>.ts.net:8443` en lugar de `localhost`, o verás el aviso de
+> "secure cookie".
+
 1. Abre <http://localhost:5678> en el navegador del PC.
 2. Crea la cuenta de propietario de n8n (correo y contraseña; es local, no se envía a nadie).
 3. Ve a **Credentials → Add credential → Postgres** y rellena:
