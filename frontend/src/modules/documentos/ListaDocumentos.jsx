@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { enlace } from '../../core/router.js'
 import { formatearFecha, textoDias } from '../../core/fechas.js'
 import { Aviso, Boton, Cargando, Entrada, Selector } from '../../core/ui.jsx'
-import { IconoBuscar, IconoCampanaOff, IconoMas, IconoRecargar } from '../../core/iconos.jsx'
+import { IconoBuscar, IconoCampanaOff, IconoClip, IconoMas, IconoRecargar } from '../../core/iconos.jsx'
 import { listarDocumentos } from './datos.js'
 import { ESTADOS, estadoVisual } from './estados.js'
 
@@ -144,6 +144,7 @@ function Tarjeta({ doc }) {
         <div className="min-w-0 flex-1 self-center">
           <p className="flex items-center gap-1.5 font-medium">
             <span className="truncate">{doc.titulo}</span>
+            {doc.adjuntos > 0 && <span title={`${doc.adjuntos} adjunto(s)`} className="shrink-0 text-stone-400"><IconoClip className="size-4" /><span className="sr-only">({doc.adjuntos} adjuntos)</span></span>}
             {!doc.avisar && <span title="Sin avisos" className="shrink-0 text-stone-400"><IconoCampanaOff className="size-4" /><span className="sr-only">(sin avisos)</span></span>}
           </p>
           <p className="truncate text-sm text-stone-500 dark:text-stone-400">{detalle}</p>

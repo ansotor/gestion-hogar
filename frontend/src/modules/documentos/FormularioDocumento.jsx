@@ -6,6 +6,7 @@ import { IconoAtras, IconoPapelera } from '../../core/iconos.jsx'
 import {
   actualizarDocumento, borrarDocumento, crearDocumento, listarCategorias, obtenerDocumento,
 } from './datos.js'
+import Adjuntos, { subirPendientes } from './Adjuntos.jsx'
 
 const VACIO = {
   titulo: '', categoria_id: '', titular: '', numero_referencia: '',
@@ -30,6 +31,8 @@ export default function FormularioDocumento({ id }) {
   const [errores, setErrores] = useState({})
   const [guardando, setGuardando] = useState(false)
   const [confirmarBorrado, setConfirmarBorrado] = useState(false)
+  const [pendientes, setPendientes] = useState([])     // fotos de un documento nuevo, aún sin subir
+  const [progreso, setProgreso] = useState(null)
 
   useEffect(() => {
     let vivo = true
@@ -85,10 +88,27 @@ export default function FormularioDocumento({ id }) {
       avisar: form.avisar,
     }
     try {
-      if (editando) await actualizarDocumento(id, datos)
-      else await crearDocumento(datos)
+      if (editando) {
+        await actualizarDocumento(id, datos)
+      } else {
+        const creado = await crearDocumento(datos)
+        if (pendientes.length > 0) {
+          setProgreso(0)
+          const fallos = await subirPendientes(creado.id, pendientes, setProgreso)
+          if (fallos.length > 0) {
+            // El documento ya existe: se abre en edición para reintentar.
+            setPendientes([])
+            setProgreso(null)
+            setGuardando(false)
+            setError(`El documento se ha guardado, pero no se pudieron subir algunos archivos. ${fallos.join(' ')} Vuelve a añadirlos.`)
+            ir('documentos', creado.id)
+            return
+          }
+        }
+      }
       ir('documentos')
     } catch (err) {
+      setProgreso(null)
       setError(err.message)
       setGuardando(false)
     }
@@ -193,6 +213,8 @@ export default function FormularioDocumento({ id }) {
             </div>
           </Campo>}
 
+          <Adjuntos documentoId={editando ? id : null} pendientes={pendientes} setPendientes={setPendientes} />
+
           <Campo etiqueta="Notas">
             <Texto value={form.notas} onChange={cambiar('notas')} placeholder="Dónde está el original, cómo se renueva…" />
           </Campo>
@@ -206,7 +228,8 @@ export default function FormularioDocumento({ id }) {
             ) : <span />}
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Boton type="button" variante="secundario" onClick={() => ir('documentos')}>Cancelar</Boton>
-              <Boton type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar'}</Boton>
+              <Boton type="submit" disabled={guardando}>{progreso !== null ? `Subiendo fotos… ${Math.round(progreso * 100)}%`
+                : guardando ? 'Guardando…' : 'Guardar'}</Boton>
             </div>
           </div>
         </form>
@@ -217,7 +240,8 @@ export default function FormularioDocumento({ id }) {
           <Boton variante="secundario" onClick={() => setConfirmarBorrado(false)}>Cancelar</Boton>
           <Boton variante="peligro" onClick={borrar}>Borrar</Boton>
         </>}>
-        Se borrará «{form?.titulo}». No se puede deshacer.
+        Se borrará «{form?.titulo}» junto con sus fotos y PDF. No se puede deshacer
+        (salvo restaurando una copia de seguridad).
       </Dialogo>
     </section>
   )

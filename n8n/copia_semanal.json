@@ -1,0 +1,211 @@
+{
+  "name": "Copia de seguridad semanal",
+  "nodes": [
+    {
+      "id": "28248050-35d7-468e-a1ae-803ac2dddc1c",
+      "name": "Cada domingo a las 03:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                0
+              ],
+              "triggerAtHour": 3,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "c7d909fc-f809-436a-a6fb-1fba59ad63cf",
+      "name": "Probar ahora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "64f6e24a-e711-4913-a905-4e65690ea169",
+      "name": "Configuración",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        0
+      ],
+      "notes": "Cambia aquí tu correo (el mismo que en el flujo de avisos).",
+      "notesInFlow": true,
+      "parameters": {
+        "mode": "manual",
+        "includeOtherFields": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "95511ea9-3a61-40ef-9fd8-dbb4dc8e8686",
+              "name": "correo_destino",
+              "value": "CAMBIA_ESTO@gmail.com",
+              "type": "string"
+            },
+            {
+              "id": "0068ab2c-8373-4bfc-8be9-705da0efbd3f",
+              "name": "correo_remitente",
+              "value": "Gestión Hogar <CAMBIA_ESTO@gmail.com>",
+              "type": "string"
+            },
+            {
+              "id": "877c8a3d-d075-44aa-ab23-ebc0bedf77e5",
+              "name": "avisar_si_todo_bien",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6d0e23ca-a53f-4b76-970f-67f4c3199d6f",
+      "name": "Hacer copia y probarla",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "notes": "Llama al contenedor gh_copias por la red interna de Docker.",
+      "notesInFlow": true,
+      "onError": "continueRegularOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "http://copias:8091/copia",
+        "options": {
+          "timeout": 1800000,
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "688b8444-eb30-43f6-b176-1dfa281ff7c1",
+      "name": "Componer correo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Prepara el correo con el resultado de la copia.\nconst cfg = $('Configuración').first().json;\nconst r = $input.first().json || {};\nconst ok = r.correcta === true;\nconst mb = (b) => b ? `${(b / 1048576).toFixed(1).replace('.', ',')} MB` : '—';\nconst fecha = new Date(r.iniciada_en || Date.now()).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', dateStyle: 'full', timeStyle: 'short' });\nconst esc = (t) => String(t ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\n\nif (ok && !cfg.avisar_si_todo_bien) return [];\n\nlet lineas;\nif (ok) {\n  lineas = [\n    `La copia de seguridad semanal se ha hecho bien y se ha comprobado que se puede restaurar.`,\n    ``,\n    `Fecha: ${fecha}`,\n    `Archivo: ${r.nombre_archivo} (${mb(r.tamano_bytes)})`,\n    `Documentos: ${r.documentos ?? '—'} · Fotos y PDF: ${r.num_archivos ?? 0}`,\n    `Carpeta en el PC: ${String(r.carpeta || '').replace(/\\//g, '\\\\')} (dentro de la carpeta del proyecto si no empieza por una letra de unidad)`,\n    `Copias guardadas: ${r.conservadas ?? '—'} (las más antiguas se borran solas).`,\n    ...(r.avisos?.length ? ['', 'Avisos: ' + r.avisos.join(' ')] : []),\n  ];\n} else {\n  const motivo = r.mensaje || r.error?.message || r.message || 'El servicio de copias no respondió. ¿Está en marcha el contenedor gh_copias?';\n  lineas = [\n    `La copia de seguridad semanal NO se ha podido completar.`,\n    ``,\n    `Motivo: ${motivo}`,\n    ``,\n    `Tus datos actuales no se han tocado. Abre n8n, entra en el flujo \"Copia de seguridad semanal\" y pulsa \"Probar ahora\" para reintentarlo, o avisa a quien te ayuda con el sistema.`,\n  ];\n}\nconst texto = lineas.join('\\n');\nconst html = `<div style=\"font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1c1917;max-width:600px\">` +\n  `<p style=\"font-size:16px;font-weight:600;color:${ok ? '#0f766e' : '#b91c1c'}\">${ok ? '✔ Copia de seguridad correcta' : '⚠ Falló la copia de seguridad'}</p>` +\n  lineas.slice(1).map((l) => l ? `<p style=\"margin:4px 0\">${esc(l)}</p>` : '').join('') + `</div>`;\nreturn [{ json: { asunto: ok ? `Gestión Hogar: copia semanal correcta (${mb(r.tamano_bytes)})` : 'Gestión Hogar: ⚠ falló la copia semanal', texto, html } }];\n"
+      }
+    },
+    {
+      "id": "cb6adfdc-e94b-42f7-8ee5-8588f828cc29",
+      "name": "Enviar correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "fromEmail": "={{ $('Configuración').first().json.correo_remitente }}",
+        "toEmail": "={{ $('Configuración').first().json.correo_destino }}",
+        "subject": "={{ $json.asunto }}",
+        "emailFormat": "both",
+        "text": "={{ $json.texto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "",
+          "name": "Gmail (SMTP)"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Cada domingo a las 03:00": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probar ahora": {
+      "main": [
+        [
+          {
+            "node": "Configuración",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuración": {
+      "main": [
+        [
+          {
+            "node": "Hacer copia y probarla",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hacer copia y probarla": {
+      "main": [
+        [
+          {
+            "node": "Componer correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Componer correo": {
+      "main": [
+        [
+          {
+            "node": "Enviar correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid",
+    "saveDataSuccessExecution": "all"
+  },
+  "pinData": {},
+  "active": false,
+  "id": "copiaSemanal001"
+}

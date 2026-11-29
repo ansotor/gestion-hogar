@@ -1,4 +1,5 @@
 # gestion-hogar · infraestructura (Fase 1) + aplicación web (Fase 2)
+#                + archivos adjuntos y copias de seguridad (Fase 3)
 #
 # Todos los puertos se publican SOLO en 127.0.0.1: nada queda abierto a la
 # red local. El acceso desde el móvil se hace por HTTPS con "tailscale serve"
@@ -84,14 +85,63 @@ services:
 
   web:
     # PWA (React) servida por nginx. Se compila la primera vez con
-    # "docker compose up -d --build web". Reenvía /api/ a PostgREST.
+    # "docker compose up -d --build web". Reenvía /api/ a PostgREST y
+    # /archivos/ al servicio de archivos.
     build: ./frontend
     image: gestion-hogar-web
     container_name: gh_web
     restart: unless-stopped
-    depends_on: [api]
+    depends_on: [api, archivos]
     ports:
       - "127.0.0.1:8080:8080"
+    networks: [gh_net]
+
+  archivos:
+    # Fotos y PDFs adjuntos. Se guardan en una carpeta del PC (por defecto
+    # datos\archivos dentro del proyecto), nunca en la nube. No publica ningún
+    # puerto: solo se llega a él a través de la app (nginx).
+    build: ./servicios/archivos
+    image: gestion-hogar-archivos
+    container_name: gh_archivos
+    restart: unless-stopped
+    command: ["node", "src/index.js", "archivos"]
+    depends_on: [api]
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      JWT_SECRET: ${JWT_SECRET}
+      API_URL: http://api:3000
+      # Identificador del cliente (marca blanca). En casa: "principal".
+      CLIENTE_ID: ${CLIENTE_ID:-principal}
+      ARCHIVOS_MAX_MB: ${ARCHIVOS_MAX_MB:-25}
+    volumes:
+      - ${DATOS_CARPETA:-./datos}/archivos:/datos/archivos
+    networks: [gh_net]
+
+  copias:
+    # Copia de seguridad semanal (base de datos + archivos) y prueba de
+    # restauración. La lanza n8n cada domingo llamando a http://copias:8091/copia.
+    # Solo accesible desde la red interna de Docker.
+    image: gestion-hogar-archivos
+    container_name: gh_copias
+    restart: unless-stopped
+    command: ["node", "src/index.js", "copias"]
+    depends_on:
+      db:
+        condition: service_healthy
+      archivos:
+        condition: service_started
+    environment:
+      TZ: ${TZ:-Europe/Madrid}
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: ${POSTGRES_DB}
+      JWT_SECRET: ${JWT_SECRET}
+      COPIAS_CONSERVAR: ${COPIAS_CONSERVAR:-8}
+      COPIAS_CARPETA_HOST: ${COPIAS_CARPETA:-backups/semanales}
+    volumes:
+      - ${DATOS_CARPETA:-./datos}:/datos
+      - ${COPIAS_CARPETA:-./backups/semanales}:/copias
     networks: [gh_net]
 
 volumes:

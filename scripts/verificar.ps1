@@ -1,5 +1,5 @@
 ﻿# ============================================================================
-# gestion-hogar · comprobación de las Fases 1 y 2
+# gestion-hogar · comprobación de las Fases 1, 2 y 3
 #
 # Uso (desde la carpeta del proyecto, en PowerShell):
 #   powershell -ExecutionPolicy Bypass -File .\scripts\verificar.ps1
@@ -47,7 +47,7 @@ if (-not $Usuario) {
 }
 
 Write-Host "`n1. Contenedores"
-foreach ($c in "gh_postgres", "gh_api", "gh_n8n") {
+foreach ($c in "gh_postgres", "gh_api", "gh_n8n", "gh_web") {
   $estado = docker inspect -f "{{.State.Status}}" $c 2>$null
   if ($estado -eq "running") { Ok "$c en marcha" } else { Fallo "$c no está en marcha ($estado)" }
 }
@@ -102,6 +102,24 @@ $codigo = CodigoHttp "$Web/manifest.webmanifest" @{}
 if ($codigo -eq 200) { Ok "Manifiesto de la PWA disponible" } else { Fallo "Falta el manifiesto de la PWA (código $codigo)" }
 $codigo = CodigoHttp "$Web/api/documentos" @{}
 if ($codigo -eq 401) { Ok "La app llega a la API (401 sin sesión, como debe)" } else { Fallo "La app no llega a la API por /api/ (código $codigo)" }
+
+Write-Host "`n7. Archivos adjuntos y copias (Fase 3)"
+foreach ($c in "gh_archivos", "gh_copias") {
+  $estado = docker inspect -f "{{.State.Status}}" $c 2>$null
+  if ($estado -eq "running") { Ok "$c en marcha" } else { Fallo "$c no está en marcha ($estado). ¿Hiciste 'docker compose up -d --build'?" }
+}
+$codigo = CodigoHttp "$Web/archivos/salud" @{}
+if ($codigo -eq 200) { Ok "La app llega al servicio de archivos" } else { Fallo "La app no llega a /archivos/ (código $codigo)" }
+$copias = docker exec gh_copias wget -qO- http://localhost:8091/salud 2>$null
+if ($copias -match '"ok":true') { Ok "El servicio de copias responde" } else { Fallo "El servicio de copias no responde" }
+if ($token) {
+  try {
+    $ultima = Invoke-RestMethod -Uri "$Api/copias_seguridad?order=iniciada_en.desc&limit=1" -Headers @{ Authorization = "Bearer $token" }
+    if (-not $ultima) { Write-Host "  [INFO]  Aún no se ha hecho ninguna copia semanal." }
+    elseif ($ultima[0].correcta) { Ok "Última copia correcta: $($ultima[0].nombre_archivo)" }
+    else { Fallo "La última copia falló: $($ultima[0].mensaje)" }
+  } catch { Fallo "No se pudo leer el historial de copias: $($_.Exception.Message)" }
+}
 
 Write-Host ""
 if ($fallos -eq 0) {

@@ -6,6 +6,8 @@ export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '
 let token = null
 let alCaducar = () => {}
 
+export const tokenActual = () => token
+
 export function configurarSesion(nuevoToken, callbackCaducada) {
   token = nuevoToken
   if (callbackCaducada) alCaducar = callbackCaducada

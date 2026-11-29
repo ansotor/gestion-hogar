@@ -23,9 +23,9 @@ control total sobre los datos y el código.
   usuario autenticado, sin programar backend.
 - **Datos estructurados en PostgreSQL**, con integridad referencial y catálogos
   normalizados (categorías, monedas, métodos de pago) en lugar de texto libre.
-- **Archivos separados de los datos.** Los PDFs, fotos y tickets se registran en una
-  tabla `archivos` que admite ruta local, identificador de Google Drive o ambos
-  (ver *Decisiones pendientes*).
+- **Archivos separados de los datos y en casa.** Los PDFs, fotos y tickets se guardan
+  en una carpeta del PC (`datos/archivos`), nunca en la nube, y se registran en la
+  tabla `archivos`. Solo el servicio de archivos puede darlos de alta o borrarlos.
 - **Automatización desacoplada con n8n**: avisos de caducidad, ingesta de archivos,
   importación de extractos y copias de seguridad.
 
@@ -41,6 +41,8 @@ Cuatro capas orquestadas con **Docker Compose** (`docker-compose.yml`):
 | API REST | `gh_api` | `postgrest/postgrest:v16.6` | `127.0.0.1:3000` |
 | Automatización | `gh_n8n` | `n8nio/n8n:2.49.8` | `127.0.0.1:5678` |
 | Interfaz (PWA React + Vite + Tailwind) | `gh_web` | `nginx:1.27-alpine` (compilada con Docker) | `127.0.0.1:8080` |
+| Archivos adjuntos | `gh_archivos` | `gestion-hogar-archivos` (Node + cliente PostgreSQL 16) | ninguno (solo vía `gh_web`, `/archivos/`) |
+| Copias de seguridad | `gh_copias` | la misma imagen, otro modo | ninguno (solo red interna, `copias:8091`) |
 
 - **PostgreSQL** guarda sus datos en un volumen de Docker (`pg_data`), no en una
   carpeta de Windows: sobre NTFS da problemas de permisos y rendimiento. Las copias
@@ -62,6 +64,16 @@ Cuatro capas orquestadas con **Docker Compose** (`docker-compose.yml`):
 | `web_anon` | Peticiones sin token | Solo `POST /rpc/login` |
 | `app_usuario` | Peticiones con token | Lectura y escritura en `api.*` |
 | `automatizacion` | n8n | Igual que `app_usuario`, con contraseña propia |
+| `servicio_archivos` | `gh_archivos` (token propio de 60 s firmado con el secreto JWT) | Único que da de alta archivos (`api.registrar_archivo`) y recoge los que hay que borrar del disco |
+
+- La app y n8n solo pueden **leer** `archivos`, `documento_archivos` y
+  `copias_seguridad`. Subir y quitar pasa por `gh_archivos`, que comprueba el token
+  de la sesión, identifica el tipo de archivo por su contenido (PDF, JPG, PNG, WEBP,
+  HEIC; nunca por el nombre) y limita el tamaño (25 MB).
+- Los archivos se ven con **enlaces firmados que caducan** (15-25 min), porque `<img>`
+  y el visor de PDF de Chrome no pueden enviar el token.
+- `gh_copias` usa el superusuario de PostgreSQL (necesita `pg_dump` completo y crear
+  la base de prueba) y por eso no se publica ni pasa por nginx: solo n8n lo alcanza.
 
 - Contraseñas guardadas con `bcrypt` (pgcrypto). El login espera 1 s tras un fallo
   para frenar intentos por fuerza bruta.
@@ -89,12 +101,29 @@ actualiza solo).
 - **`metodos_pago`**: `id`, `nombre`, `tipo` (`efectivo`, `tarjeta`, `cuenta`,
   `transferencia`, `domiciliacion`, `otro`), `moneda`, `activo`.
 
-### `archivos`
+### `archivos` y `documento_archivos` (Fase 3)
 
-`id`, `nombre_original`, `tipo_mime`, `tamano_bytes`, `sha256` (único, evita
-duplicados), `ruta_local`, `drive_file_id`. Obliga a tener al menos una de las dos
-ubicaciones. Lo referencian `documentos.archivo_id`, `inventario.foto_archivo_id` y
-`ubicaciones.foto_archivo_id` (`ON DELETE SET NULL`).
+`archivos`: `id`, `cliente`, `propietario`, `nombre_original`, `tipo_mime`,
+`tamano_bytes`, `sha256`, `ruta_local`, `drive_file_id` (sin uso; se mantiene por
+compatibilidad). La huella es única **por cliente y propietario**: subir dos veces la
+misma foto no la duplica, pero dos clientes nunca comparten fichero.
+
+En disco: `datos/archivos/<cliente>/<usuario>/<año>/<mes>/<id>.<ext>`. El nombre es
+el `id` de la fila, así que la base de datos y la carpeta se pueden cuadrar siempre.
+
+`documento_archivos` (`documento_id`, `archivo_id`): varios archivos por documento.
+Vista `documento_adjuntos` para la app; `documentos_estado` añade `adjuntos` (número).
+`documentos.archivo_id` queda obsoleto.
+
+Al quitar el último enlace a un archivo (o borrar su documento), un disparador borra
+la fila y deja la ruta en `auth.archivos_por_borrar`; `gh_archivos` borra el fichero
+al momento o en su barrido cada 10 minutos.
+
+### `copias_seguridad` (Fase 3)
+
+Una fila por copia: fechas, `correcta`, `restauracion_probada`, `nombre_archivo`,
+`tamano_bytes`, `num_archivos`, `resumen` (JSON) y `mensaje`. La escribe `gh_copias`;
+la app la muestra en Ajustes.
 
 ### `ubicaciones` (jerarquía del hogar)
 
@@ -160,14 +189,20 @@ gestion-hogar/
 ├── .env.example              # Plantilla de variables (copiar a .env)
 ├── .gitattributes            # Fuerza finales de línea LF en scripts de contenedor
 ├── .gitignore
-├── docker-compose.yml        # db, api, n8n
+├── docker-compose.yml        # db, api, n8n, web, archivos, copias
 ├── init-db/                  # Se ejecuta solo al crear la base de datos
 │   ├── 01_esquema.sql        # Esquemas, tablas, vistas, disparadores
 │   ├── 02_seguridad.sql      # Roles, permisos, login y JWT
 │   ├── 03_datos_iniciales.sql# Monedas, categorías y métodos de pago
 │   └── 04_credenciales.sh    # Contraseñas, secreto JWT y usuario inicial
+├── migraciones/              # Cambios de esquema numerados (001, 002…)
+├── n8n/                      # Flujos: avisos_caducidad.json, copia_semanal.json
+├── servicios/
+│   └── archivos/             # Servicio de adjuntos y de copias (Node, sin dependencias)
 ├── scripts/
-│   └── verificar.ps1         # Comprobación de la Fase 1
+│   ├── migrar.ps1            # Aplica migraciones pendientes (con copia previa)
+│   ├── restaurar.ps1         # Ver, hacer, comprobar y restaurar copias
+│   └── verificar.ps1         # Comprobación de todas las fases
 ├── docs/
 │   ├── DOSSIER.md            # Este documento
 │   └── GUIA_ARRANQUE.md      # Guía paso a paso para Windows 11
@@ -201,13 +236,22 @@ gestion-hogar/
 | Cambios de esquema | Carpeta `migraciones/` numerada, registro en `auth.migraciones`, `scripts/migrar.ps1` | `init-db` solo corre con la base vacía |
 | Preferencias de avisos | `api.ajustes_avisos` (canales) + `documentos.avisar`; WhatsApp aplazado | Elegido por Aitor: solo correo por ahora |
 | Navegación de la app | Rutas por `#` y registro de módulos en `src/core/modulos.js` | Sin dependencias; un módulo nuevo es una carpeta y una línea |
+| Dónde viven los archivos | Carpeta local del PC (`datos/archivos`), sin Google Drive ni Gmail | Aitor no quiere sus documentos en la nube. Se descartó también mandarlos por correo a Gmail y pedirlos con n8n: sería otra copia en la nube |
+| Subida de archivos | Servicio propio `gh_archivos` (Node sin dependencias) detrás de nginx, en vez de un webhook de n8n | Comprueba la sesión, el tipo real del archivo y el tamaño; n8n no está pensado para servir archivos a la app |
+| Fotos del móvil | Se reducen en el navegador a 2.560 px (JPEG 85 %) antes de subir | Una foto del S25 Ultra pasa de 5-12 MB a ~1 MB; sigue siendo legible |
+| Copias de seguridad | `gh_copias` hace `pg_dump` + archivos en un `.tar.gz` con manifiesto de huellas, lo **restaura en una base temporal** para comprobarlo, guarda 8 y lo registra; n8n lo lanza los domingos a las 03:00 y avisa por correo | Una copia sin probar no es una copia. n8n 2 no permite ejecutar comandos, así que el trabajo lo hace un contenedor aparte |
+| Restauración | `scripts/restaurar.ps1` (copia previa, para servicios, restaura, aparta la carpeta anterior) | Reversible y sin comandos de Docker a mano |
 
 ### Pendientes
 
-- **Dónde viven los archivos.** Opción A (recomendada): carpeta local en el PC
-  (`archivos/`), con Google Drive como copia de seguridad. Opción B: solo Google
-  Drive, como en el dossier original. El esquema admite ambas (`ruta_local` y
-  `drive_file_id`), así que se decide en la Fase 3 sin migraciones.
+- **Copia fuera del PC.** Las copias semanales están en el mismo disco. Recomendado:
+  llevar `backups\semanales` a un USB de vez en cuando, o apuntar `COPIAS_CARPETA` a
+  un disco externo. Si algún día se acepta la nube, debería ser una copia **cifrada
+  en el PC** antes de subirla.
+- **Dónde vive el servidor.** El PC está en el dormitorio y Aitor lo apaga por la
+  noche (ruido). Con el PC apagado no hay app, ni avisos de las 08:00, ni copia del
+  domingo a las 03:00. Opciones: mover el PC, un miniPC silencioso, o cambiar las
+  horas de los flujos.
 
 ---
 
@@ -225,7 +269,7 @@ gestion-hogar/
 - [ ] HTTPS con `tailscale serve` y acceso desde el móvil.
 - [ ] Primera copia manual y prueba de restauración.
 
-### Fase 2 · Primer módulo: Documentos y renovaciones ← *actual* (ver [guía](GUIA_FASE2.md))
+### Fase 2 · Primer módulo: Documentos y renovaciones ✅ (ver [guía](GUIA_FASE2.md))
 
 - [x] Proyecto frontend (React + Vite + Tailwind, PWA) en `frontend/`.
 - [x] Núcleo `src/core/`: pantalla de login, cliente HTTP con token, navegación modular.
@@ -235,15 +279,15 @@ gestion-hogar/
 - [x] Publicar la PWA en `https://<pc>.ts.net/` con `tailscale serve`.
 - [x] Flujo diario en n8n (08:00) que avisa de documentos `por_renovar` o `caducado`.
 
-### Fase 3 · Archivos y copias de seguridad
+### Fase 3 · Archivos y copias de seguridad ← *actual* (ver [guía](GUIA_FASE3.md))
 
-- [ ] Decidir dónde viven los archivos (ver *Pendientes*).
-- [ ] Webhook en n8n para recibir archivos desde la PWA, guardarlos y registrar
-      `ruta_local` y/o `drive_file_id` en `archivos`.
-- [ ] Credenciales OAuth2 de Google Drive en n8n; carpetas `/GestionHogar/Documentos`,
-      `/GestionHogar/Inventario` y `/GestionHogar/Backups`.
-- [ ] Copia semanal automática (`pg_dump` comprimido + archivos) a Drive, y prueba
-      de restauración mensual.
+- [x] Archivos en una carpeta local del PC, sin nube.
+- [x] Fotos (cámara del móvil) y PDFs adjuntos a cada documento: ver, descargar, quitar.
+- [x] Servicio `gh_archivos` con control de sesión, tipo y tamaño.
+- [x] Copia semanal automática (base de datos + archivos) lanzada por n8n, con
+      **prueba de restauración en cada copia** y correo con el resultado.
+- [x] `scripts/restaurar.ps1` para comprobar y restaurar, probado de punta a punta.
+- [ ] Copia fuera del PC (USB o disco externo).
 
 ### Fase 4 · Inventario jerárquico del hogar
 
@@ -257,3 +301,52 @@ gestion-hogar/
 - [ ] Registro manual de gastos y gestión de recurrentes.
 - [ ] Importación de CSV de Revolut (EUR y GBP) sin duplicados.
 - [ ] Analítica mensual por categoría y moneda.
+
+---
+
+## 7. Marca blanca y varios clientes (plataforma para transfronterizos)
+
+Aitor quiere reutilizar esta base como producto de **marca blanca para trabajadores
+transfronterizos**: primero en **ASCTEG** y después a otros clientes (Gibraltar es un
+mercado prioritario). Hoy es una instalación de un solo usuario. Lo que ya está
+preparado y lo que habría que cambiar:
+
+### Ya preparado (Fase 3)
+
+- **Archivos aislados por cliente y usuario**: columnas `archivos.cliente` y
+  `archivos.propietario`, carpeta `datos/archivos/<cliente>/<usuario>/…`, huella única
+  por propietario, y el servicio solo da enlaces a archivos del usuario de la sesión.
+- **Identificador de cliente configurable** (`CLIENTE_ID` en `.env`, `principal` por
+  defecto). El servicio ya lee un `cliente` del token si viene: cuando el login lo
+  incluya, no hay que tocar el servicio.
+- **Nada fijo a `aitor`**: usuario, cliente, carpetas de datos y de copias, tamaño
+  máximo y número de copias son variables de entorno.
+- Servicios sin dependencias externas ni servicios de pago: se puede instalar en el
+  servidor de cada cliente o en uno compartido.
+
+### Por hacer para multicliente
+
+1. **Tabla `auth.clientes`** (`id`, nombre, marca, dominio, límites) y
+   `auth.usuarios.cliente`. El login añade `cliente` al token.
+2. **Columna `cliente` (y `propietario` donde toque) en todas las tablas de `api`**,
+   con **Row Level Security** de PostgreSQL:
+   `USING (cliente = current_setting('request.jwt.claims')::json->>'cliente')`.
+   Es el cambio más grande; conviene hacerlo antes de tener datos de terceros.
+3. **Roles de usuario** dentro de un cliente (trabajador, gestor de la asociación,
+   administrador) en vez de un único `app_usuario`.
+4. **Copias por cliente**: hoy la copia es de toda la instalación. Para entregar o
+   borrar los datos de un cliente (RGPD) hará falta exportar por cliente: filtrar por
+   `cliente` y empaquetar su carpeta `datos/archivos/<cliente>/`.
+5. **Marca blanca en la PWA**: nombre, colores (`--color-marca-*`), iconos y textos
+   cargados por cliente (por dominio o por el token) en vez de fijos en
+   `vite.config.js` e `index.css`.
+6. **Avisos por cliente**: `ajustes_avisos` por cliente/usuario y remitente propio.
+7. **Alojamiento**: para varios clientes, un servidor (o VPS en la UE) en lugar del PC
+   de casa, con HTTPS público o Tailscale por cliente; cifrado del disco; registro de
+   accesos. Los documentos de identidad son datos personales: hará falta contrato de
+   encargado de tratamiento con cada cliente.
+8. **Contenedores sin root** y límites de uso por cliente (espacio de archivos).
+9. **Módulos específicos de transfronterizos**: permisos de trabajo y residencia
+   (Gibraltar: tarjeta de identidad civil, permiso de trabajo, registro en ETB),
+   seguridad social en dos países, fiscalidad (convenio de doble imposición), gastos en
+   EUR y GBP (ya previsto en el modelo de gastos).

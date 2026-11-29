@@ -1,0 +1,11 @@
+{
+  "name": "gestion-hogar-archivos",
+  "private": true,
+  "version": "0.3.0",
+  "type": "module",
+  "description": "Servicio de archivos adjuntos y copias de seguridad de gestion-hogar. Sin dependencias externas.",
+  "scripts": {
+    "archivos": "node src/index.js archivos",
+    "copias": "node src/index.js copias"
+  }
+}
