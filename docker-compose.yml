@@ -1,0 +1,90 @@
+# gestion-hogar · infraestructura base (Fase 1)
+#
+# Todos los puertos se publican SOLO en 127.0.0.1: nada queda abierto a la
+# red local. El acceso desde el móvil se hace por HTTPS con "tailscale serve"
+# (ver docs/GUIA_ARRANQUE.md, paso 7).
+
+name: gestion-hogar
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: gh_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ:-Europe/Madrid}
+      # Solo los usa init-db/04_credenciales.sh al crear la base por primera vez.
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD}
+      N8N_DB_PASSWORD: ${N8N_DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_DIAS_VALIDEZ: ${JWT_DIAS_VALIDEZ:-30}
+      APP_USUARIO: ${APP_USUARIO}
+      APP_CLAVE: ${APP_CLAVE}
+    volumes:
+      # Volumen gestionado por Docker: en Windows, montar la carpeta de datos
+      # de PostgreSQL sobre NTFS da problemas de permisos y rendimiento.
+      - pg_data:/var/lib/postgresql/data
+      - ./init-db:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks: [gh_net]
+
+  api:
+    image: postgrest/postgrest:v16.6
+    container_name: gh_api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/${POSTGRES_DB}
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_ANON_ROLE: web_anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_OPENAPI_MODE: follow-privileges
+      PGRST_LOG_LEVEL: warn
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks: [gh_net]
+
+  n8n:
+    image: n8nio/n8n:2.49.8
+    container_name: gh_n8n
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      GENERIC_TIMEZONE: ${TZ:-Europe/Madrid}
+      TZ: ${TZ:-Europe/Madrid}
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY}
+      N8N_HOST: ${TAILSCALE_HOST}
+      N8N_PROTOCOL: https
+      N8N_PORT: 5678
+      N8N_LISTEN_ADDRESS: 0.0.0.0
+      WEBHOOK_URL: https://${TAILSCALE_HOST}:8443/
+      N8N_PROXY_HOPS: 1
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    ports:
+      - "127.0.0.1:5678:5678"
+    networks: [gh_net]
+
+volumes:
+  pg_data:
+  n8n_data:
+
+networks:
+  gh_net:
+    name: gh_net
