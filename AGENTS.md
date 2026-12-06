@@ -4,7 +4,7 @@ Aplicación personal y autohospedada para gestionar las cosas de casa: documento
 
 ## Estado actual (2026-12-06)
 - En `main`: Fase 2 (app web con el módulo de documentos y avisos diarios por correo, con preferencias de avisos).
-- Sin fusionar: la rama `claude/project-thread-lukncr` tiene la Fase 3 (fotos y PDF en los documentos, copia semanal comprobada). Revisarla y fusionarla antes de empezar la Fase 4.
+- Sin fusionar: la rama `claude/project-thread-lukncr` tiene la Fase 3 (fotos y PDF en los documentos, copia semanal comprobada). Tiene el PR 4 abierto; revisarlo y fusionarlo antes de empezar la Fase 4.
 - Siguiente paso: fusionar la Fase 3; después, Fase 4 (inventario jerárquico del hogar).
 
 Al terminar una sesión, actualiza esta sección.
